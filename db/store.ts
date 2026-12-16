@@ -5,10 +5,14 @@ import type { Quote, Sector } from '../ingest/b3.ts';
 
 export type Sql = postgres.Sql;
 
-// Notices are Postgres saying "already exists, skipping" on every migrate.
 export const connect = (url = process.env.DATABASE_URL) => {
   if (!url) throw new Error('DATABASE_URL is not set; see .env.example');
-  return postgres(url, { onnotice: () => {} });
+  // Neon's connection strings carry channel_binding, a libpq option this driver does not know: it
+  // would send it to the server as a setting and the server would refuse the connection.
+  const parsed = new URL(url);
+  parsed.searchParams.delete('channel_binding');
+  // Notices are Postgres saying "already exists, skipping" on every migrate.
+  return postgres(parsed.href, { onnotice: () => {} });
 };
 
 export const migrate = (sql: Sql) => sql.unsafe(readFileSync(`${import.meta.dirname}/schema.sql`, 'utf8')).simple();

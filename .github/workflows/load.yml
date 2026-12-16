@@ -1,0 +1,26 @@
+name: load
+
+# B3 publishes the day's quote file in the evening and the Ibovespa statistics hours later, so the job
+# runs at night and again the next morning. A run only adds what the database does not have yet.
+on:
+  schedule:
+    - cron: '30 1 * * 2-6' # 22:30 in São Paulo (UTC-3), after each weekday session
+    - cron: '0 11 * * 2-6' # 08:00 the next morning
+  workflow_dispatch:
+
+concurrency: load
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: pnpm install --frozen-lockfile --prod
+      - run: pnpm load
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

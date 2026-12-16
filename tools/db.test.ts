@@ -25,6 +25,15 @@ const quote = (date: string, ticker: string, close = 10): Quote => ({
   date, ticker, name: ticker, open: close, high: close, low: close, close, trades: 1, volume: 1000,
 });
 
+describe('connect', () => {
+  it("keeps Neon's SSL setting and drops channel_binding, which the server would refuse", async () => {
+    const sql = connect('postgres://user:secret@ep-example.sa-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require');
+    assert.equal(sql.options.ssl, 'require');
+    assert.equal('channel_binding' in sql.options.connection, false);
+    await sql.end();
+  });
+});
+
 describe('consistentOnly', () => {
   it('leaves out and logs the records B3 printed with contradictory prices', async () => {
     const warn = mock.method(console, 'warn', () => {});

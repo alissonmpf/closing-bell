@@ -61,6 +61,12 @@ holiday, or a session B3 has not published yet) is asked for again next time. A 
 stopped halfway, goes back to the yearly files from the last stored year. Each save replaces the
 dates it covers in one transaction, so a run can be repeated at any time.
 
+In production the database is on [Neon](https://neon.com) and the
+[`load` workflow](.github/workflows/load.yml) runs `pnpm load` at 22:30 and again at 08:00 São Paulo
+time after each weekday session, the second run for the Ibovespa close that B3 publishes later. It
+reads the connection string from the `DATABASE_URL` repository secret and can also be started by hand
+from the Actions tab.
+
 Five records in B3's files since 2015 contradict themselves: on 2020-06-08 EALT3, RPAD6, SULA3 and
 TRPL3 closed below their low, and on 2021-05-18 BGIP4 traded at zero. `load` logs and skips them.
 After the load, every session in the database has an Ibovespa close and every Ibovespa close has a
@@ -90,6 +96,9 @@ stocks and the same volume, and five closes from that day match Yahoo Finance.
   72.7% of 2015: ELET3 became AXIA3, BRFS3 and MRFG3 merged into MBRF3, others left the exchange.
   The database keeps a ticker root's sector after it leaves the list, so from the first load on the
   history stays complete.
+- **GitHub pauses scheduled workflows** after 60 days without activity in the repository. When that
+  happens the `load` workflow has to be turned on again in the Actions tab; the next run catches up
+  on every session it missed.
 - **The sector and Ibovespa endpoints are the ones B3's website calls.** They are not documented and
   can change; when they do, the readers fail instead of returning partial data.
 
@@ -105,9 +114,8 @@ tools/            offline, database and live tests
 
 ## Roadmap
 
-1. A daily job on GitHub Actions that runs `pnpm load` against the production database.
-2. The screens, in React: the day view (sector heatmap sized by traded volume, rises and falls,
-   rankings) and a sectors page with day, month and year changes.
+Next come the screens, in React: the day view (sector heatmap sized by traded volume, rises and falls,
+rankings) and a sectors page with day, month and year changes.
 
 Market data comes from B3's public files. Nothing here is investment advice.
 
