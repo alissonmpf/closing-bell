@@ -1,2 +1,6 @@
 # Skip versions published less than 10 days ago (in minutes): time for a bad release to be pulled.
 minimumReleaseAge: 14400
+# Wrangler's bundler and runtime download their platform binary when installed.
+allowBuilds:
+  esbuild: true
+  workerd: true

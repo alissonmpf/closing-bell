@@ -7,16 +7,26 @@
     "node": ">=26"
   },
   "scripts": {
+    "dev": "vite",
+    "dev:api": "vite build && wrangler dev",
+    "build": "vite build",
     "probe": "node ingest/probe.ts",
     "load": "node --env-file-if-exists=.env ingest/load.ts",
-    "check": "tsc -p . && node --env-file-if-exists=.env --test tools/b3.test.ts tools/db.test.ts",
+    "check": "tsc -p . && node --env-file-if-exists=.env --test tools/b3.test.ts tools/db.test.ts tools/web.test.ts",
     "check:live": "node --test tools/live.test.ts"
   },
   "dependencies": {
-    "postgres": "3.4.10"
+    "postgres": "3.4.10",
+    "react": "19.1.10",
+    "react-dom": "19.1.10"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
-    "typescript": "7.0.2"
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "wrangler": "4.171.0"
   }
 }

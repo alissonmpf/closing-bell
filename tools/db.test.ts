@@ -2,6 +2,7 @@
 // TEST_DATABASE_URL and are skipped when it is not set.
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
+import { bySector, day, sectors } from '../db/read.ts';
 import { connect, migrate, saveIbovespa, saveQuotes, saveSectors, type Sql } from '../db/store.ts';
 import type { Quote } from '../ingest/b3.ts';
 import { consistentOnly, weekdaysAfter } from '../ingest/load.ts';
@@ -117,5 +118,66 @@ describe('store', { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL i
     await saveSectors(sql, new Map());
     await saveIbovespa(sql, new Map());
     assert.equal(await saveQuotes(sql, '2026-12-15', '2026-12-15', []), 0);
+  });
+});
+
+describe('bySector', () => {
+  it('weights changes by volume and leaves stocks without a change out of the weights', () => {
+    const stock = (sector: string | null, change: number | null, volume: number) => ({ ticker: 'X', name: 'X', sector, close: 1, change, volume });
+    assert.deepEqual(bySector([stock('Saúde', 0.1, 1000), stock('Saúde', -0.1, 3000), stock('Saúde', null, 500), stock(null, null, 9000)]), [
+      { sector: null, stocks: 1, volume: 9000, change: null },
+      { sector: 'Saúde', stocks: 3, volume: 4500, change: -0.05 },
+    ]);
+  });
+});
+
+describe('reads', { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL is not set' }, () => {
+  let sql: Sql;
+  const close = (date: string, ticker: string, price: number, volume = 1000) => ({ ...quote(date, ticker, price), volume });
+  before(async () => {
+    sql = connect(process.env.TEST_DATABASE_URL);
+    await migrate(sql);
+    await sql`truncate quotes, sectors, ibovespa`;
+    await saveQuotes(sql, '2025-01-01', '2026-12-31', [
+      close('2025-12-30', 'PETR4', 30), close('2025-12-30', 'VALE3', 50),
+      close('2026-11-30', 'PETR4', 35), close('2026-11-30', 'VALE3', 60),
+      close('2026-12-11', 'VALE3', 55),
+      close('2026-12-14', 'PETR4', 38),
+      close('2026-12-15', 'PETR4', 39, 3000), close('2026-12-15', 'VALE3', 66, 2000), close('2026-12-15', 'NEWW3', 10, 500),
+    ]);
+    await saveSectors(sql, new Map([
+      ['PETR', { sector: 'Petróleo, Gás e Biocombustíveis', subsector: '', segment: '' }],
+      ['VALE', { sector: 'Materiais Básicos', subsector: '', segment: '' }],
+    ]));
+    await saveIbovespa(sql, new Map([['2025-12-30', 80_000], ['2026-11-30', 90_000], ['2026-12-14', 100_000], ['2026-12-15', 101_000]]));
+  });
+  after(() => sql?.end());
+
+  it('shows the last session on or before the asked date, with changes since each stock last traded', async () => {
+    const d = await day(sql, '2026-12-16');
+    assert.deepEqual([d?.date, d?.previous, d?.first, d?.last], ['2026-12-15', '2026-12-14', '2025-12-30', '2026-12-15']);
+    assert.deepEqual(d?.stocks.map((s) => [s.ticker, s.sector, s.volume, s.change?.toFixed(4) ?? null]), [
+      ['PETR4', 'Petróleo, Gás e Biocombustíveis', 3000, (39 / 38 - 1).toFixed(4)],
+      ['VALE3', 'Materiais Básicos', 2000, '0.2000'], // since 2026-12-11: no trade on the previous session
+      ['NEWW3', null, 500, null],
+    ]);
+    assert.equal(d?.ibovespa?.change?.toFixed(4), '0.0100');
+    assert.deepEqual(d?.sectors.map((s) => s.sector), ['Petróleo, Gás e Biocombustíveis', 'Materiais Básicos', null]);
+  });
+
+  it('measures month and year against the last session before each began', async () => {
+    const s = await sectors(sql, null);
+    const round = (n: number | null) => n?.toFixed(4) ?? null;
+    assert.deepEqual(s?.sectors.map((x) => [x.sector, round(x.day), round(x.month), round(x.year)]), [
+      ['Petróleo, Gás e Biocombustíveis', round(39 / 38 - 1), round(39 / 35 - 1), '0.3000'],
+      ['Materiais Básicos', '0.2000', '0.1000', '0.3200'],
+      [null, null, null, null],
+    ]);
+    assert.deepEqual([s?.ibovespa.day, s?.ibovespa.month, s?.ibovespa.year].map(round), ['0.0100', round(101 / 90 - 1), round(101 / 80 - 1)]);
+  });
+
+  it('has nothing before the first session', async () => {
+    assert.equal(await day(sql, '2025-12-29'), null);
+    assert.equal(await sectors(sql, '2025-12-29'), null);
   });
 });

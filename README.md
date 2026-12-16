@@ -4,8 +4,17 @@
 
 A dashboard of the Brazilian stock market at the daily close, built from B3's public files.
 
-So far it reads and checks B3's files and keeps every session since 2015 in PostgreSQL. The screens
-come next (see [Roadmap](#roadmap)).
+The day view shows the Ibovespa, how many stocks rose and fell, a map of every stock sized by traded
+volume and colored by its change, and the top gainers, losers and most traded. The sectors page
+compares each sector's change on the day, the month and the year. Every session since 2015 sits in
+PostgreSQL, loaded each weekday from B3's files. The screens are in Portuguese and English, with a
+light and a dark theme.
+
+![Day view](docs/day.png)
+
+| Sectors, dark theme | Phone |
+|---|---|
+| ![Sectors page in the dark theme](docs/sectors-dark.png) | ![Day view on a phone](docs/mobile.png) |
 
 ## Data
 
@@ -21,11 +30,13 @@ over-the-counter tickers that end in B are left out. That leaves 300 to 350 stoc
 
 ## Run it
 
-Node 26 and pnpm. `load` and the database tests need PostgreSQL: copy `.env.example` to `.env` and
-fill in the connection strings.
+Node 26 and pnpm. Everything but `probe` needs PostgreSQL: copy `.env.example` to `.env` and fill in
+the connection strings.
 
 ```sh
 pnpm install
+pnpm dev:api            # builds the screens and runs the Worker with the API on port 8787
+pnpm dev                # the screens with hot reload on port 5173, calling that API
 pnpm probe              # the last trading day, straight from B3
 pnpm probe 2026-12-11   # or a given date
 pnpm load               # fills the database, then adds the sessions since the last run
@@ -73,6 +84,21 @@ After the load, every session in the database has an Ibovespa close and every Ib
 session, and the 2026-12-15 day gives the same 321 stocks and R$ 19,097.4 mi as the B3 file read
 directly.
 
+## Screens
+
+A stock's change is measured against its last close before the session, so a stock that skipped a
+day still has one. A sector's change is the average of its stocks' changes weighted by what each
+traded in the period; month and year start at the last session of the month or year before. The
+gainers and losers lists only take stocks with at least R$ 1 million traded on the day.
+
+On the map, blue is up, red is down and gray is within 0.5% either way, with three steps on each side.
+Blue and red stay apart for readers who confuse red and green, and every change is also printed with
+its sign. The table view lists every value on the map.
+
+The API has two read-only routes, `GET /api/day?date=YYYY-MM-DD` and `GET /api/sectors?date=...`.
+Without a date they show the latest session; a date without trading shows the session before it.
+Responses are cached for ten minutes.
+
 ## Tests
 
 The offline suite (`tools/b3.test.ts`) covers each parsing rule with real lines from the 2026-12-15
@@ -80,7 +106,11 @@ file, zips written the way B3 writes them, and a fake `fetch` for missing days a
 
 The database suite (`tools/db.test.ts`) runs against the database in `TEST_DATABASE_URL`, which it
 wipes: reloading a day replaces it, a broken quote rolls back the whole save, sectors that leave B3's
-list stay. CI runs both suites with a PostgreSQL 19 container.
+list stay, and the reads give each change against the right session. CI runs both suites with a
+PostgreSQL 19 container.
+
+The screens suite (`tools/web.test.ts`) checks the map layout (areas in proportion, inside their box,
+never overlapping) and that every string on screen has a Portuguese translation.
 
 The live suite (`tools/live.test.ts`) reads the last 20 trading days and the whole of 2015 and 2025.
 Every quote must have low ≤ open, close ≤ high, trades and volume above zero and no repeated ticker on
@@ -96,11 +126,24 @@ stocks and the same volume, and five closes from that day match Yahoo Finance.
   72.7% of 2015: ELET3 became AXIA3, BRFS3 and MRFG3 merged into MBRF3, others left the exchange.
   The database keeps a ticker root's sector after it leaves the list, so from the first load on the
   history stays complete.
+- **A stock idle for more than 40 days shows no change** on its next session: its last close is only
+  looked up that far back.
 - **GitHub pauses scheduled workflows** after 60 days without activity in the repository. When that
   happens the `load` workflow has to be turned on again in the Actions tab; the next run catches up
   on every session it missed.
 - **The sector and Ibovespa endpoints are the ones B3's website calls.** They are not documented and
   can change; when they do, the readers fail instead of returning partial data.
+
+## Deploy
+
+One Cloudflare Worker serves the built screens and the API, so both share an origin. In the
+Cloudflare dashboard, import the repository as a Worker and use:
+
+| Setting | Value |
+|---|---|
+| Build command | `pnpm build` |
+| Deploy command | `npx wrangler deploy` |
+| Secret | `DATABASE_URL`, the same connection string the `load` workflow uses |
 
 ## Layout
 
@@ -108,14 +151,17 @@ stocks and the same volume, and five closes from that day match Yahoo Finance.
 ingest/b3.ts      readers for the quotes, sectors and Ibovespa, each with a pure parser
 ingest/load.ts    loads B3's files into the database
 ingest/probe.ts   prints the day view from two days of B3 files
-db/               schema and writes
-tools/            offline, database and live tests
+db/               schema, writes and the reads behind the screens
+worker/           the Cloudflare Worker: API routes and cache
+web/              the screens, React with Vite
+i18n/pt-BR.json   Portuguese for every string on screen
+tools/            offline, database, screens and live tests
 ```
 
 ## Roadmap
 
-Next come the screens, in React: the day view (sector heatmap sized by traded volume, rises and falls,
-rankings) and a sectors page with day, month and year changes.
+Weighting sectors by market value instead of traded volume, with the share counts in CVM's company
+filings, and prices adjusted for dividends, splits and bonus shares.
 
 Market data comes from B3's public files. Nothing here is investment advice.
 
