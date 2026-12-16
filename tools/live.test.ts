@@ -2,7 +2,7 @@
 // from the offline suite: `pnpm check:live`.
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
-import { dailyQuotes, ibovespa, parseLine, sectors, unzip, type Quote, type Sector } from '../ingest/b3.ts';
+import { dailyQuotes, ibovespa, sectors, yearlyQuotes, type Quote, type Sector } from '../ingest/b3.ts';
 
 const SECTORS = [
   'Bens Industriais',
@@ -33,18 +33,7 @@ function assertDay(quotes: Quote[], date: string) {
   assert.ok(quotes.length >= 250 && quotes.length <= 500, `${quotes.length} stocks on ${date}`);
 }
 
-// The yearly files unpack to up to 1 GB, too big for one string, so they are read line by line.
-async function yearly(year: number): Promise<Quote[]> {
-  const res = await fetch(`https://bvmf.bmfbovespa.com.br/InstDados/SerHist/COTAHIST_A${year}.ZIP`);
-  assert.ok(res.ok, `COTAHIST_A${year}: HTTP ${res.status}`);
-  const [text] = unzip(Buffer.from(await res.arrayBuffer())).values();
-  const quotes: Quote[] = [];
-  for (let start = 0, end = text.indexOf(10); end !== -1; start = end + 1, end = text.indexOf(10, start)) {
-    const quote = parseLine(text.toString('latin1', start, end));
-    if (quote) quotes.push(quote);
-  }
-  return quotes;
-}
+const yearly = (year: number) => Array.fromAsync(yearlyQuotes(year));
 
 const byDate = (quotes: Quote[]) => Map.groupBy(quotes, (q) => q.date);
 const volume = (quotes: Quote[]) => quotes.reduce((sum, q) => sum + q.volume, 0);

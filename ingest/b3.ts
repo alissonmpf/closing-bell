@@ -1,7 +1,8 @@
 // Readers for the public B3 files: daily quotes (COTAHIST), the sector classification and the
-// Ibovespa daily closes. Each source has a fetch function and a pure parser, so tools/check.ts can
+// Ibovespa daily closes. Each source has a fetch function and a pure parser, so tools/b3.test.ts can
 // test the parsing without the network.
-import { inflateRawSync } from 'node:zlib';
+import { createInterface } from 'node:readline';
+import { createInflateRaw, inflateRawSync } from 'node:zlib';
 
 const SERHIST = 'https://bvmf.bmfbovespa.com.br/InstDados/SerHist';
 const LISTED = 'https://sistemaswebb3-listados.b3.com.br';
@@ -63,6 +64,16 @@ export async function dailyQuotes(date: string): Promise<Quote[] | null> {
   return parseCotahist(text.toString('latin1'));
 }
 
+/** Stocks of a whole year. The file unpacks to about 1 GB, so it is inflated and parsed as a stream. */
+export async function* yearlyQuotes(year: number): AsyncGenerator<Quote> {
+  const [{ data }] = entries(await body(await fetch(`${SERHIST}/COTAHIST_A${year}.ZIP`)));
+  const text = createInflateRaw().end(data).setEncoding('latin1');
+  for await (const line of createInterface({ input: text, crlfDelay: Infinity })) {
+    const quote = parseLine(line);
+    if (quote) yield quote;
+  }
+}
+
 /**
  * Sector, subsector and segment of each listed company, keyed by the four-letter ticker root, so
  * PETR covers PETR3 and PETR4. B3 only offers this list as a spreadsheet.
@@ -112,24 +123,31 @@ export async function ibovespa(year: number): Promise<Map<string, number>> {
   return parseIbovespa(year, JSON.parse(res.toString('utf8')));
 }
 
+/** Files of a zip, by name, unpacked. */
+export const unzip = (zip: Buffer) =>
+  new Map(entries(zip).map(({ name, deflated, data }) => [name, deflated ? inflateRawSync(data) : data]));
+
 /**
- * Files of a zip, by name. B3 writes each entry's size after its data, so the sizes come from the
- * central directory at the end of the file.
- * ponytail: no zip64 and the whole file in memory; the yearly COTAHIST (784 MB unpacked) needs a stream.
+ * Entries of a zip, still compressed. B3 writes each entry's size after its data, so the sizes come
+ * from the central directory at the end of the file.
+ * ponytail: no zip64 (entries over 4 GB) and the zip itself held in memory, 113 MB for the largest year.
  */
-export function unzip(zip: Buffer): Map<string, Buffer> {
-  const files = new Map<string, Buffer>();
+function entries(zip: Buffer) {
   const end = zip.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'));
+  const found: { name: string; deflated: boolean; data: Buffer }[] = [];
   let at = zip.readUInt32LE(end + 16);
   for (let left = zip.readUInt16LE(end + 10); left > 0; left--) {
     const nameLength = zip.readUInt16LE(at + 28);
     const local = zip.readUInt32LE(at + 42);
     const start = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
-    const data = zip.subarray(start, start + zip.readUInt32LE(at + 20));
-    files.set(zip.toString('utf8', at + 46, at + 46 + nameLength), zip.readUInt16LE(at + 10) === 8 ? inflateRawSync(data) : data);
+    found.push({
+      name: zip.toString('utf8', at + 46, at + 46 + nameLength),
+      deflated: zip.readUInt16LE(at + 10) === 8,
+      data: zip.subarray(start, start + zip.readUInt32LE(at + 20)),
+    });
     at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
   }
-  return files;
+  return found;
 }
 
 async function body(res: Response): Promise<Buffer> {

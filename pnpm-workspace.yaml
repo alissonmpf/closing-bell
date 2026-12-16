@@ -1,0 +1,2 @@
+# Skip versions published less than 10 days ago (in minutes): time for a bad release to be pulled.
+minimumReleaseAge: 14400

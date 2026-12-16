@@ -5,10 +5,22 @@ on: [push, pull_request]
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: closing_bell_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/closing_bell_test
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-      # No dependencies to install. The live suite downloads from B3 and runs by hand.
-      - run: npm run check
+      - run: pnpm install --frozen-lockfile
+      # The live suite downloads from B3 and runs by hand.
+      - run: pnpm check

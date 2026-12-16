@@ -193,7 +193,8 @@ describe('unzip', () => {
 
 describe('fetchers', () => {
   afterEach(() => mock.restoreAll());
-  const respond = (body: BodyInit | null, status = 200) => mock.method(globalThis, 'fetch', async () => new Response(body, { status }));
+  const respond = (body: string | Buffer, status = 200) =>
+    mock.method(globalThis, 'fetch', async () => new Response(typeof body === 'string' ? body : new Uint8Array(body), { status }));
   const decode = (url: string) => JSON.parse(atob(url.split('/').at(-1)!));
 
   it('asks for the daily file of the date and reads its stocks', async () => {
