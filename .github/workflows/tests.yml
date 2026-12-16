@@ -7,7 +7,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:19-alpine
+        # The official image through AWS's mirror: Docker Hub refuses anonymous pulls from shared runners.
+        image: public.ecr.aws/docker/library/postgres:19-alpine
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: closing_bell_test
