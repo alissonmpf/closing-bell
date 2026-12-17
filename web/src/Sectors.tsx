@@ -27,18 +27,13 @@ export function Sectors({ data }: { data: SectorsData }) {
 
   return (
     <section className="card">
-      <header className="card-head">
-        <div>
-          <h2>{t('Sectors')}</h2>
-          <p className="muted">{t('Change on the day, since the end of last month and since the end of last year.')}</p>
-        </div>
-      </header>
+      <p className="card-intro muted">{t('Change on the day, since the end of last month and since the end of last year.')}</p>
       <div className="table-wrap">
         <table className="sectors">
           <thead>
             <tr>
               <th scope="col">{t('Sector')}</th>
-              <th scope="col" className="num wide-only">{t('Stocks')}</th>
+              <th scope="col" className="num desk-only">{t('Stocks')}</th>
               {head('volume', t('Traded on the day'), 'num wide-only')}
               {PERIODS.map(([p, label]) => head(p, label))}
             </tr>
@@ -46,14 +41,14 @@ export function Sectors({ data }: { data: SectorsData }) {
           <tbody>
             <tr className="benchmark">
               <th scope="row">Ibovespa</th>
-              <td className="wide-only" />
+              <td className="desk-only" />
               <td className="wide-only" />
               {PERIODS.map(([p]) => <ChangeCell key={p} value={data.ibovespa[p]} scale={scale[p]} />)}
             </tr>
             {rows.map((s) => (
               <tr key={s.sector ?? ''}>
                 <th scope="row">{sectorName(s.sector)}</th>
-                <td className="num wide-only">{count(s.stocks)}</td>
+                <td className="num desk-only">{count(s.stocks)}</td>
                 <td className="num wide-only">{money(s.volume)}</td>
                 {PERIODS.map(([p]) => <ChangeCell key={p} value={s[p]} scale={scale[p]} />)}
               </tr>

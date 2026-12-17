@@ -33,7 +33,8 @@ export function MarketMap({ data }: { data: DayData }) {
   };
 
   return (
-    <div className="map" ref={box} onPointerMove={hover} onPointerLeave={() => setTip(null)} role="img"
+    <div className="map" ref={box} onPointerMove={hover} onPointerDown={hover}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setTip(null)} role="img"
       aria-label={t('Market map: {n} stocks in {s} sectors. The table view lists every value.', { n: data.stocks.length, s: sectors.length })}>
       {sectors.map((sector, i) => {
         const b = blocks[i];
@@ -80,7 +81,7 @@ export function MarketMap({ data }: { data: DayData }) {
   );
 }
 
-/** The diverging scale: three steps of red, a neutral band, three steps of blue. */
+/** The diverging scale: three steps of crimson, a neutral band, three steps of petrol blue. */
 export function MapLegend() {
   return (
     <div className="legend" aria-hidden="true">

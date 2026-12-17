@@ -155,7 +155,9 @@ describe('reads', { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL i
 
   it('shows the last session on or before the asked date, with changes since each stock last traded', async () => {
     const d = await day(sql, '2026-12-16');
-    assert.deepEqual([d?.date, d?.previous, d?.first, d?.last], ['2026-12-15', '2026-12-14', '2025-12-30', '2026-12-15']);
+    assert.deepEqual([d?.date, d?.previous, d?.next, d?.first, d?.last], ['2026-12-15', '2026-12-14', null, '2025-12-30', '2026-12-15']);
+    const before = await day(sql, '2026-12-14');
+    assert.deepEqual([before?.previous, before?.next], ['2026-12-11', '2026-12-15']);
     assert.deepEqual(d?.stocks.map((s) => [s.ticker, s.sector, s.volume, s.change?.toFixed(4) ?? null]), [
       ['PETR4', 'Petróleo, Gás e Biocombustíveis', 3000, (39 / 38 - 1).toFixed(4)],
       ['VALE3', 'Materiais Básicos', 2000, '0.2000'], // since 2026-12-11: no trade on the previous session

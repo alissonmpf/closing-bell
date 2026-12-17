@@ -5,9 +5,9 @@ import type { Sql } from './store.ts';
 export type Stock = { ticker: string; name: string; sector: string | null; close: number; change: number | null; volume: number };
 export type SectorChange = { sector: string | null; stocks: number; volume: number; change: number | null };
 
-type Sessions = { date: string; first: string; last: string; previous: string | null; month: string | null; year: string | null };
+type Sessions = { date: string; first: string; last: string; previous: string | null; next: string | null; month: string | null; year: string | null };
 
-/** The session for `asked` (the latest when null), the data range, and the sessions each change is measured against. */
+/** The session for `asked` (the latest when null), the data range, its neighbors and the sessions each change is measured against. */
 async function sessions(sql: Sql, asked: string | null): Promise<Sessions | null> {
   const [row] = await sql<Sessions[]>`
     with d as (select max(date) as date from quotes where ${asked}::date is null or date <= ${asked}::date)
@@ -15,6 +15,7 @@ async function sessions(sql: Sql, asked: string | null): Promise<Sessions | null
       (select min(date)::text from quotes) as first,
       (select max(date)::text from quotes) as last,
       (select max(date)::text from quotes where date < d.date) as previous,
+      (select min(date)::text from quotes where date > d.date) as next,
       (select max(date)::text from quotes where date < date_trunc('month', d.date)) as month,
       (select max(date)::text from quotes where date < date_trunc('year', d.date)) as year
     from d where d.date is not null`;
@@ -72,7 +73,7 @@ export async function day(sql: Sql, asked: string | null) {
   const at = await sessions(sql, asked);
   if (!at) return null;
   const [stocks, ibovespa] = await Promise.all([changes(sql, at.date, at.previous), ibovespaChange(sql, at.date, at.previous)]);
-  return { date: at.date, previous: at.previous, first: at.first, last: at.last, ibovespa, stocks: [...stocks], sectors: bySector([...stocks]) };
+  return { date: at.date, previous: at.previous, next: at.next, first: at.first, last: at.last, ibovespa, stocks: [...stocks], sectors: bySector([...stocks]) };
 }
 
 export async function sectors(sql: Sql, asked: string | null) {
@@ -85,6 +86,8 @@ export async function sectors(sql: Sql, asked: string | null) {
   const year = new Map(bySector([...yearStocks]).map((s) => [s.sector, s.change]));
   return {
     date: at.date,
+    previous: at.previous,
+    next: at.next,
     first: at.first,
     last: at.last,
     ibovespa: { close: ibovespa[0]?.close ?? null, day: ibovespa[0]?.change ?? null, month: ibovespa[1]?.change ?? null, year: ibovespa[2]?.change ?? null },

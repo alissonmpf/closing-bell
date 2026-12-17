@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { DayData } from './api.ts';
-import { count, date, money, percent, points, price, tone } from './format.ts';
+import { count, money, percent, points, price, tone } from './format.ts';
 import { sectorName, t } from './i18n.ts';
 import { MapLegend, MarketMap } from './MarketMap.tsx';
 
@@ -49,11 +49,6 @@ export function Day({ data }: { data: DayData }) {
           <h2>{t('Traded')}</h2>
           <p className="stat-value">{money(data.stocks.reduce((sum, s) => sum + s.volume, 0))}</p>
           <p className="stat-note">{t('{n} stocks', { n: count(data.stocks.length) })}</p>
-        </div>
-        <div className="stat">
-          <h2>{t('Session')}</h2>
-          <p className="stat-value stat-date">{date(data.date)}</p>
-          <p className="stat-note">{data.previous ? t('Changes against {date}', { date: date(data.previous) }) : t('First session on record')}</p>
         </div>
       </section>
 

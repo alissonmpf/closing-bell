@@ -6,6 +6,7 @@ const moneyFormat = new Intl.NumberFormat(locale, { style: 'currency', currency:
 const pointsFormat = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const countFormat = new Intl.NumberFormat(locale);
 const dateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const longDateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 export const percent = (n: number | null) => (n === null ? '–' : percentFormat.format(n));
 export const price = (n: number) => priceFormat.format(n);
@@ -13,6 +14,7 @@ export const money = (n: number) => moneyFormat.format(n);
 export const points = (n: number) => pointsFormat.format(n);
 export const count = (n: number) => countFormat.format(n);
 export const date = (iso: string) => dateFormat.format(new Date(iso));
+export const longDate = (iso: string) => longDateFormat.format(new Date(iso));
 
 // The diverging color scale has three steps each way from a neutral band of ±0.5%.
 const STEPS = [0.005, 0.02, 0.04];

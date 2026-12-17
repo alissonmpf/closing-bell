@@ -91,7 +91,7 @@ day still has one. A sector's change is the average of its stocks' changes weigh
 traded in the period; month and year start at the last session of the month or year before. The
 gainers and losers lists only take stocks with at least R$ 1 million traded on the day.
 
-On the map, blue is up, red is down and gray is within 0.5% either way, with three steps on each side.
+On the map, petrol blue is up, crimson is down and gray is within 0.5% either way, with three steps on each side.
 Blue and red stay apart for readers who confuse red and green, and every change is also printed with
 its sign. The table view lists every value on the map.
 

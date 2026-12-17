@@ -2,6 +2,7 @@ import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useApi, type DayData, type SectorsData } from './api.ts';
 import { Day } from './Day.tsx';
+import { longDate, date as shortDate } from './format.ts';
 import { lang, setLang, t } from './i18n.ts';
 import { Sectors } from './Sectors.tsx';
 import './styles.css';
@@ -24,18 +25,16 @@ function App() {
 
   return (
     <>
+      <a className="skip" href="#content">{t('Skip to content')}</a>
       <header className="top">
-        <a className="brand" href={`/${search}`}>
-          <Bell /> Closing Bell
+        <a className="brand" href={`/${search}`} aria-label="Closing Bell">
+          <Bell /> <span className="brand-name" translate="no">Closing Bell</span>
         </a>
         <nav aria-label={t('Pages')}>
           <a href={`/${search}`} aria-current={page === 'day' ? 'page' : undefined}>{t('Day')}</a>
           <a href={`/sectors${search}`} aria-current={page === 'sectors' ? 'page' : undefined}>{t('Sectors')}</a>
         </nav>
         <div className="top-tools">
-          <input type="date" aria-label={t('Session')} value={data?.date ?? ''} min={data?.first} max={data?.last}
-            onChange={(e) => e.target.value && pick(e.target.value)} />
-          {data && data.date !== data.last && <button className="ghost" onClick={() => pick(null)}>{t('Latest')}</button>}
           <div className="segmented" role="group" aria-label={t('Language')}>
             <button aria-pressed={lang === 'pt-BR'} onClick={() => setLang('pt-BR')} lang="pt-BR">PT</button>
             <button aria-pressed={lang === 'en'} onClick={() => setLang('en')} lang="en">EN</button>
@@ -43,7 +42,26 @@ function App() {
           <ThemeToggle />
         </div>
       </header>
-      <main aria-busy={loading} className={loading && data ? 'stale' : undefined}>
+      <main id="content" tabIndex={-1} aria-busy={loading} className={loading && data ? 'stale' : undefined}>
+        {data && (
+          <section className="lede">
+            <div>
+              <h1>{page === 'day' ? t('Close of {date}', { date: longDate(data.date) }) : t('Sectors on {date}', { date: longDate(data.date) })}</h1>
+              <p className="muted">{data.previous ? t('Changes against {date}', { date: shortDate(data.previous) }) : t('First session on record')}</p>
+            </div>
+            <div className="stepper">
+              <button className="icon-button" disabled={!data.previous} onClick={() => pick(data.previous)} aria-label={t('Previous session')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+              </button>
+              <input type="date" name="date" autoComplete="off" aria-label={t('Session')} value={data.date} min={data.first} max={data.last}
+                onChange={(e) => e.target.value && pick(e.target.value)} />
+              <button className="icon-button" disabled={!data.next} onClick={() => pick(data.next)} aria-label={t('Next session')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </button>
+              {data.date !== data.last && <button className="ghost" onClick={() => pick(null)}>{t('Latest')}</button>}
+            </div>
+          </section>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         {data ? page === 'day' ? <Day data={data as DayData} /> : <Sectors data={data as SectorsData} /> : !error && <p className="muted">{t('Loading…')}</p>}
       </main>
