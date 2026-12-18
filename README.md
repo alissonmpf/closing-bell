@@ -7,7 +7,7 @@ A dashboard of the Brazilian stock market at the daily close, built from B3's pu
 The day view shows the Ibovespa, how many stocks rose and fell, a map of every stock sized by traded
 volume and colored by its change, and the top gainers, losers and most traded. The sectors page
 compares each sector's change on the day, the month and the year. Every session since 2015 sits in
-PostgreSQL, loaded each weekday from B3's files. The screens are in Portuguese and English, with a
+PostgreSQL, loaded from B3's files with one command. The screens are in Portuguese and English, with a
 light and a dark theme.
 
 ![Day view](docs/day.png)
@@ -72,11 +72,11 @@ holiday, or a session B3 has not published yet) is asked for again next time. A 
 stopped halfway, goes back to the yearly files from the last stored year. Each save replaces the
 dates it covers in one transaction, so a run can be repeated at any time.
 
-In production the database is on [Neon](https://neon.com) and the
+For a hosted database, such as one on [Neon](https://neon.com), the
 [`load` workflow](.github/workflows/load.yml) runs `pnpm load` at 22:30 and again at 08:00 São Paulo
 time after each weekday session, the second run for the Ibovespa close that B3 publishes later. It
-reads the connection string from the `DATABASE_URL` repository secret and can also be started by hand
-from the Actions tab.
+reads the connection string from the `DATABASE_URL` repository secret. The workflow is turned off in
+this repository; turn it on in the Actions tab after adding the secret.
 
 Five records in B3's files since 2015 contradict themselves: on 2020-06-08 EALT3, RPAD6, SULA3 and
 TRPL3 closed below their low, and on 2021-05-18 BGIP4 traded at zero. `load` logs and skips them.
@@ -128,16 +128,17 @@ stocks and the same volume, and five closes from that day match Yahoo Finance.
   history stays complete.
 - **A stock idle for more than 40 days shows no change** on its next session: its last close is only
   looked up that far back.
-- **GitHub pauses scheduled workflows** after 60 days without activity in the repository. When that
-  happens the `load` workflow has to be turned on again in the Actions tab; the next run catches up
+- **GitHub pauses scheduled workflows** after 60 days without activity in the repository. If the
+  `load` workflow is in use, it then has to be turned on again in the Actions tab; the next run catches up
   on every session it missed.
 - **The sector and Ibovespa endpoints are the ones B3's website calls.** They are not documented and
   can change; when they do, the readers fail instead of returning partial data.
 
 ## Deploy
 
-One Cloudflare Worker serves the built screens and the API, so both share an origin. In the
-Cloudflare dashboard, import the repository as a Worker and use:
+There is no public instance: the screens above run locally with `pnpm dev:api`. To host it, one
+Cloudflare Worker serves the built screens and the API, so both share an origin. In the Cloudflare
+dashboard, import the repository as a Worker and use:
 
 | Setting | Value |
 |---|---|
